@@ -109,7 +109,7 @@ def test_a_new_looks_file_starts_with_every_example_look(tmp_path, caplog):
 def test_a_new_looks_file_is_refused_unattended_and_without_examples(tmp_path):
     missing = tmp_path / "nope.look.json"
     with pytest.raises(SystemExit, match=r"nope.look.json: cannot read the looks file: No such file or directory$"):
-        looks_book(missing, 1.0, unattended=True)
+        looks_book(missing, unattended=True)
     with pytest.raises(SystemExit, match=r"nope.look.json: no such looks file, and no example looks in "):
         seed_looks(missing, examples=tmp_path)
     with pytest.raises(SystemExit, match=r"new.look.json: cannot write the looks file: No such file or directory$"):

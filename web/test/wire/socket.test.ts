@@ -73,11 +73,11 @@ test("a message sent at once goes after the held sets; masters coalesce like set
   setParam(socket, level, 0.4);
   socket.sendLatest({ type: "master", value: 0.2 });
   socket.sendLatest({ type: "master", value: 0.3 });
-  socket.send({ type: "save", name: "x", fade: null, master: true });
+  socket.send({ type: "save", name: "x", fade: null });
   expect(ws.sent).toEqual([
     { type: "set", name: "level", value: 0.4 },
     { type: "master", value: 0.3 },
-    { type: "save", name: "x", fade: null, master: true },
+    { type: "save", name: "x", fade: null },
   ]);
   flush();
   expect(ws.sent).toHaveLength(3);

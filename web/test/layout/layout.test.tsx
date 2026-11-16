@@ -73,19 +73,17 @@ test("an opened panel takes focus to its title, so Esc closes it, and hands focu
   await expect.element(chip).toHaveFocus();
 });
 
-test("the editor keeps a typed name and its toggles while a panel covers it", async () => {
+test("the editor keeps a typed name while a panel covers it", async () => {
   const { screen, receive } = await renderWired(<App />);
   receive({ type: "health", ...health([board({})]) });
   await screen.getByRole("button", { name: "look settings" }).click();
   await screen.getByRole("button", { name: "save as new…" }).click();
   await screen.getByRole("textbox", { name: "look name" }).fill("draft");
-  await screen.getByRole("switch", { name: /^include brightness \d+%$/ }).click();
   await screen.getByRole("button", { name: /aura health/ }).click();
   await expect.element(screen.getByRole("region", { name: "aura health" })).toBeVisible();
   expect(document.querySelector<HTMLElement>(".look-name")?.checkVisibility()).toBe(false);
   await screen.getByRole("button", { name: "close aura health" }).click();
   await expect.element(screen.getByRole("textbox", { name: "look name" })).toHaveValue("draft");
-  await expect.element(screen.getByRole("switch", { name: /^include brightness \d+%$/ })).not.toBeChecked();
 });
 
 test("find boards is offered only by an aura that streams to boards", async () => {

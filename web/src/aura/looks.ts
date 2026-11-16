@@ -1,4 +1,5 @@
 // Saved looks (pewpew.aura.looks), as the aura state carries them.
+import { percent } from "../params/format";
 import { equalValue, readValue } from "../params/kinds";
 import type { Param, ValueOf } from "../params/schema";
 import type { ClientMessage } from "../wire/protocol";
@@ -10,6 +11,9 @@ export interface LookItem {
   readonly cycle: boolean;
   /** Its own fade, in seconds: what a press at "fade: as saved" and shuffle take, and what a colorway glides over. */
   readonly fade: number;
+  /** Its own level, 0..1: how bright it plays beside the other looks. The LEDs get the brightness (the master,
+   * the room's dim) times it. */
+  readonly level: number;
   /** Its colorway drift runs: while it is current, it changes colorway by itself now and then. */
   readonly drift: boolean;
 }
@@ -21,7 +25,7 @@ export interface LooksState {
   readonly favorites: readonly string[];
   /** The look last recalled or saved. */
   readonly current: string | null;
-  /** A layer, a param or a stored master has moved off `current`, or off the made look. */
+  /** A layer or a param has moved off `current`, or off the made look. The brightness never counts. */
   readonly changed: boolean;
   /** A trigger holds a look, and the state it returns to holds edits: `changed` is false meanwhile, but a
    * recall now would lose them. */
@@ -293,6 +297,17 @@ export function shuffleStatus(looks: LooksState, triggers: TriggersState | null,
   if (looks.next === null) return say(unsaved(looks) ? "waits: save or revert" : "ended: a touch restarts it");
   return { words: looks.cycling || rightAway(looks) ? "next in" : "starts in", time: countdown(looks.next - t) };
 }
+
+/** The levels a look can take that its settings offer, as percents. */
+export const LEVEL_PERCENTS: readonly number[] = Array.from({ length: 20 }, (_, i) => 100 - 5 * i);
+
+/** A look's own level in words, as its settings show it: `level: 80%`. */
+export function levelText(level: number): string {
+  return `level: ${percent(level)}`;
+}
+
+/** What a look's level is, for its "?". */
+export const LEVEL_ABOUT = "level: how bright this look plays beside the others; brightness dims every look alike and stays when the look changes";
 
 /** What being in shuffle means, and so what shuffle does, for the "?" notes. */
 export const SHUFFLE_ABOUT = "while shuffle is on, the looks in it take turns at random";

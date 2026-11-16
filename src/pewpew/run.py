@@ -148,7 +148,7 @@ class Launch:
 
     @classmethod
     def read(cls, args: argparse.Namespace, argv: list[str]) -> Launch:
-        book = looks_book(args.looks, args.master_cap, unattended=args.unattended)
+        book = looks_book(args.looks, unattended=args.unattended)
         geometry = map_geometry(args.map)
         rig, mapping = geometry.rig, geometry.mapping
         book = start_look(args.looks, book, mapping)
@@ -589,7 +589,7 @@ def power_cap(max_watts: float | None, max_brightness: float | None, rig: Compil
     )
 
 
-def looks_book(path: Path, cap: float, *, unattended: bool = False) -> LookBook:
+def looks_book(path: Path, *, unattended: bool = False) -> LookBook:
     """Load and check the looks file at launch. An attended run on a file
     that does not exist first writes it with the example looks
     (`seed_looks`); an unattended run refuses it, so a mistyped path never
@@ -598,7 +598,7 @@ def looks_book(path: Path, cap: float, *, unattended: bool = False) -> LookBook:
     knob is a warning, and its recall refuses it as it does mid-run."""
     if not unattended and not path.exists():
         seed_looks(path)
-    book = read_or_exit(path, "looks file", lambda: load_looks(path, cap=cap))
+    book = read_or_exit(path, "looks file", lambda: load_looks(path))
     for problem in route_reasons(book):
         logger.warning("%s: %s", path, problem)
     return book

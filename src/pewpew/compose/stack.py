@@ -76,6 +76,7 @@ Colorways = Mapping[str, Mapping[str, Any]]
 
 
 _FADE = Float(DEFAULT_FADE, 0.0, MAX_FADE, "s")
+_LEVEL = Float(1.0, 0.0, 1.0)
 _ON_OFF = Bool(False)
 
 
@@ -85,10 +86,10 @@ def parse_fade(value: object) -> Parsed[float]:
     return _FADE.parse("fade", value)
 
 
-def parse_master(value: object, cap: float = 1.0) -> Parsed[float]:
-    """`value` as a look's master level, 0 to `cap` (the launch's cap; a
-    look alone takes up to 1), or why it cannot be one. Never raises."""
-    return Float(cap, 0.0, cap).parse("master", value)
+def parse_master(value: object) -> Parsed[float]:
+    """`value` as a look's own level (its `master` key), 0 to 1, or why it
+    cannot be one. Never raises."""
+    return _LEVEL.parse("master", value)
 
 
 def check_fade(value: object) -> str | None:
@@ -236,7 +237,8 @@ class Drift(Result):
 class Look:
     """A saved state of the aura: its layers bottom to top, the signals and
     routes that drive their knobs, the look's seed, and how it is recalled:
-    the master it sets (None: the master stays), its fade in seconds,
+    its own level, 0 to 1, which the master dims (`master`; None: 1), its
+    fade in seconds,
     whether the idle cycle plays it, the knobs a page shows first, by
     address, its colorways and its colorway drift (module docstring). Raises ValueError for no
     layers or a repeated layer id (`stack_problems`), a seed that is not a

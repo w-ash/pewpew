@@ -147,7 +147,7 @@ def play(staged: Ready, geometry: Geometry, frames: int, fps: float, seed: int) 
         raise Refused([problem(str(exc))]) from exc
     master = Master()
     if staged.look.master is not None:
-        master.set(staged.look.master)
+        master.set_look(staged.look.master)
     out = np.empty((frames, geometry.points, 3), np.float32)
     errors: dict[str, None] = {}
     clock = SlotClock(fps)

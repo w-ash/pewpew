@@ -256,7 +256,7 @@ test("a recall, a revert, a surprise or a vary this page sends ends the history;
     ({ edits }) => edits.sender.send({ type: "vary", strength: null, seed: null }),
   ];
   const keeps: Case[] = [
-    ({ edits }) => edits.sender.send({ type: "save", name: "warm", fade: null, master: null }),
+    ({ edits }) => edits.sender.send({ type: "save", name: "warm", fade: null }),
     ({ edits }) => edits.sender.send({ type: "keep" }),
     ({ store }) => store.receive(aura({ looks: { ...AURA.looks!, current: "cool", made: "surprise 3" } })),
     ({ store }) => store.receive(aura({}, { layers: [...AURA.stack.layers, { ...AURA.stack.layers[0]!, id: "top" }] })),

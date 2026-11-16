@@ -156,8 +156,7 @@ def test_a_failed_write_refuses_the_save_and_changes_nothing(tmp_path, monkeypat
     ("[]", "a looks file is a JSON object"),
     (looks_file(looks={}, extra=1), "unknown key 'extra'"),
     (looks_file(looks={"../x": layered("solid_test")}), "bad look name '../x'"),
-    (looks_file(looks={"a": layered("solid_test", master=0.9)}),
-     "master must be within 0.0..0.6, got 0.9 (the cap set at launch)"),
+    (looks_file(looks={"a": layered("solid_test", master=1.2)}), "look 'a': master must be within 0.0..1.0, got 1.2"),
     (looks_file(looks={"a": layered("solid_test", fade=-1)}), "fade must be within 0.0..600.0"),
     (looks_file(looks={"a": layered("solid_test", cycle="yes")}), "cycle takes true or false"),
     (looks_file(looks={"a": layered("solid_test", seed=-1)}),
@@ -217,7 +216,7 @@ def test_a_failed_write_refuses_the_save_and_changes_nothing(tmp_path, monkeypat
 ])
 def test_a_bad_file_is_refused_naming_the_problem(text, message):
     with pytest.raises(LookError) as err:
-        parse_looks(text, cap=0.6)
+        parse_looks(text)
     assert message in str(err.value)
 
 
@@ -440,11 +439,28 @@ def test_a_newer_recall_replaces_the_one_waiting(tmp_path):
     assert rig.looks.state()["pending"] == "c"
 
 
-def test_a_look_master_is_set_outside_the_blend(tmp_path):
+def test_a_recall_leaves_the_master_and_moves_the_level_over_its_fade(tmp_path):
+    """The LEDs get the room's master times the look's level; a recall
+    moves the level to the new look's in step with the crossfade."""
     rig = make_rig(tmp_path, {"dim": solid(0.0, 0.0, 1.0, master=0.25, fade=1.0)})
-    rig.looks.recall("dim")
-    assert rig.master.level == 0.25 and rig.fader.fading  # the frame blend has no master in it
-    np.testing.assert_array_equal(rig.frame(0.5), [[0.5, 0.0, 0.5]] * 4)
+    rig.master.set(0.5)
+    assert rig.looks.recall("dim") is None
+    assert rig.master.level == 0.5 and rig.master.look == 0.25 and rig.fader.fading
+    blend = rig.frame(0.5)
+    np.testing.assert_array_equal(blend, [[0.5, 0.0, 0.5]] * 4)  # the frame blend has no master in it
+    np.testing.assert_array_equal(rig.master.apply(0.5, blend), blend * np.float32(0.5 * 0.625))  # half way
+    np.testing.assert_array_equal(rig.master.apply(1.0, rig.frame(1.0)), [[0.0, 0.0, 0.125]] * 4)
+    assert rig.master.level == 0.5  # the room's dim holds when the look changes
+
+
+def test_an_old_file_plays_the_same_at_full_brightness(tmp_path):
+    """A look's stored master, read as its level, gives the light the
+    master gave it before, byte for byte, while the room is at full."""
+    rig = make_rig(tmp_path, {"dim": solid(0.0, 0.5, 1.0, master=0.6)}, current="dim",
+                   start=solid(0.0, 0.5, 1.0, master=0.6))
+    assert rig.master.level == 1.0 and rig.master.look == 0.6
+    frame = rig.frame(1 / 60)
+    assert rig.master.apply(1 / 60, frame).tobytes() == np.multiply(frame, np.float32(0.6)).tobytes()
 
 
 def test_a_look_that_cannot_bind_is_refused_and_the_aura_keeps_running(tmp_path):
@@ -607,16 +623,17 @@ def test_save_then_change_then_save_drives_the_changed_marker(tmp_path):
     assert rig.looks.state()["changed"] is False  # no current look
     assert rig.looks.save("warm", fade=4.0) is None
     saved = rig.looks.book.looks["warm"]
-    assert saved == solid(1.0, master=1.0, fade=4.0)
+    assert saved == solid(1.0, fade=4.0)  # level 1, which the file leaves out
     assert rig.looks.state()["current"] == "warm" and rig.looks.state()["changed"] is False
     knobs(rig).set("green", 0.5)
     assert rig.looks.state()["changed"] is True
     knobs(rig).set("green", 0.0)
     assert rig.looks.state()["changed"] is False
-    rig.master.set(0.5)  # the look stores the master
-    assert rig.looks.changed()
-    assert rig.looks.save("warm") is None  # overwrite keeps the fade and cycle flag
-    assert rig.looks.book.looks["warm"].fade == 4.0 and not rig.looks.changed()
+    rig.master.set(0.5)  # the room's dim: never an edit
+    assert not rig.looks.changed()
+    assert rig.looks.save("warm") is None  # overwrite keeps the fade, cycle flag and level
+    warm = rig.looks.book.looks["warm"]
+    assert (warm.fade, warm.master) == (4.0, None) and not rig.looks.changed()
     knobs(rig).set("green", 0.0)
     assert rig.control.set("layers.base.opacity", 0.5) is None  # a layer's mix is part of the look
     rig.calls.drain()
@@ -656,11 +673,30 @@ def test_the_state_holds_each_knobs_saved_value_for_a_page_to_revert_to(tmp_path
     assert rig.looks.state()["saved"] is None  # no look is current after a leave
 
 
-def test_a_save_with_no_master_choice_keeps_the_replaced_looks(tmp_path):
-    rig = make_rig(tmp_path, {})
-    assert rig.looks.save("bare", master=False) is None and rig.looks.book.looks["bare"].master is None
-    assert rig.looks.save("bare", master=None) is None and rig.looks.book.looks["bare"].master is None
-    assert rig.looks.save("new", master=None) is None and rig.looks.book.looks["new"].master == 1.0
+def test_a_save_keeps_the_level_that_plays_and_never_the_master(tmp_path):
+    rig = make_rig(tmp_path, {"dim": solid(1.0, master=0.6, fade=0.0)}, current="dim")
+    assert restore(rig) is None
+    rig.master.set(0.3)
+    assert rig.looks.save("dim") is None and rig.looks.book.looks["dim"].master == 0.6
+    assert rig.looks.save("dim 2") is None and rig.looks.book.looks["dim 2"].master == 0.6  # new, from dim
+    assert load_looks(rig.path).looks["dim 2"].master == 0.6 and rig.master.level == 0.3
+
+
+def test_a_looks_level_is_a_setting_stored_at_once_and_no_edit(tmp_path):
+    rig = make_rig(tmp_path, {"dim": solid(1.0, master=0.6, fade=0.0), "other": solid(0.5)}, current="dim")
+    assert restore(rig) is None
+    knobs(rig).set("green", 0.5)  # an unsaved edit, which stays unsaved
+    assert rig.looks.set_level("dim", 0.8) is None
+    assert load_looks(rig.path).looks["dim"].master == 0.8 and rig.master.look == 0.8  # current: at once
+    assert rig.looks.changed() and load_looks(rig.path).looks["dim"].layers != rig.deck.snapshot().layers
+    assert rig.looks.set_level("other", 0.4) is None and rig.master.look == 0.8  # not current: the file alone
+    assert rig.looks.set_level("dim", 1) is None and "master" not in json.loads(rig.path.read_text())["looks"]["dim"]
+    assert rig.looks.set_level("dim", 1.5) == "master must be within 0.0..1.0, got 1.5"
+    assert [item["level"] for item in rig.looks.state()["items"]] == [1.0, 0.4]
+    with LoopThread(rig.calls):
+        assert rig.control.level("other", 0.25) is None
+        assert rig.control.level("other", "x") is not None
+    assert rig.looks.book.looks["other"].master == 0.25
 
 
 def test_a_new_look_joins_the_idle_cycle_only_when_every_other_look_is_in_it(tmp_path):
@@ -692,12 +728,12 @@ def test_a_color_drives_the_changed_marker_across_a_hold(tmp_path):
     assert not rig.looks.changed()
 
 
-def test_a_look_without_master_ignores_the_master(tmp_path):
-    rig = make_rig(tmp_path, {})
-    rig.looks.save("free", master=False)
-    assert rig.looks.book.looks["free"].master is None
-    rig.master.set(0.2)
-    assert not rig.looks.changed()
+def test_the_master_is_never_an_edit(tmp_path):
+    rig = make_rig(tmp_path, {"dim": solid(1.0, master=0.6)}, current="dim")
+    assert restore(rig) is None
+    assert rig.control.master(0.2) is None
+    rig.calls.drain()
+    assert rig.master.level == 0.2 and not rig.looks.changed() and rig.looks.state()["changed"] is False
 
 
 def test_delete_and_the_cycle_flag_persist(tmp_path):
@@ -904,7 +940,7 @@ def live_frames(tmp_path) -> list[bytes]:
     """A moving field on a grid, then a 0.5 s recall of a stripes look
     queued at frame 10, through PacedLoop on fake time — the runner's live
     path."""
-    stripes = Look((Layer("base", program_of('osc(6, 0.3).palette("ember")')),), fade=0.5)
+    stripes = Look((Layer("base", program_of('osc(6, 0.3).palette("ember")')),), master=0.5, fade=0.5)
     rig = make_rig(tmp_path, {"stripes": stripes}, mapping=grid(8, 8), start=FLOW_LOOK)
     ft = FakeTime()
     out: list[bytes] = []
@@ -938,7 +974,7 @@ def served(tmp_path):
 def test_a_new_client_gets_the_looks(served):
     *_, greeting = served
     looks = greeting["aura"]["looks"]
-    assert looks["items"] == [{"name": "blue", "cycle": False, "fade": 2.0, "drift": False}]
+    assert looks["items"] == [{"name": "blue", "cycle": False, "fade": 2.0, "level": 1.0, "drift": False}]
     assert (looks["current"], looks["changed"], looks["fading"], looks["cycling"]) == (None, False, None, False)
 
 
@@ -946,6 +982,7 @@ def test_recall_and_save_over_the_socket_echo_the_new_state(served):
     rig, sink, ws, _ = served
     ws.send(json.dumps({"type": "recall", "name": "blue", "fade": 0}))
     wait_until(lambda: rig.looks.book.current == "blue")
+    # An old client's master is passed over.
     ws.send(json.dumps({"type": "save", "name": "copy", "fade": None, "master": False}))
     wait_until(lambda: "copy" in rig.looks.book.looks)
     sink.send(0.0, np.zeros((4, 3), np.float32))

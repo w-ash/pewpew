@@ -32,11 +32,12 @@ on the loop thread, nor on the caller's, so a blackout or any other
 request sent after it is not held up. A request that changes what runs
 (a layer edit, a recall, a look, a made look) does not run once
 one asked for after it has run (`OVERTAKEN`): a look made while the
-operator recalled another never replaces it. Every request but `arm`,
-`fire`, `scan`, `rebind`, `blink`, `arrange` and `export` is operator input: on the
-loop thread it first touches the looks, so the idle cycle stops. A cue
-fired from the page stands in for a room event and leaves the idle cycle
-alone.
+operator recalled another never replaces it. Every request but `master`,
+`arm`, `fire`, `scan`, `rebind`, `blink`, `arrange` and `export` is operator input: on the
+loop thread it first touches the looks, so the idle cycle stops. The
+master is the room's dim, not a look's (pewpew.aura.looks), so it leaves
+the idle cycle alone. A cue fired from the page stands in for a room event
+and leaves the idle cycle alone too.
 
 An `arrange` writes a whole new arrangement to the run's rig file and
 makes it live (`Layout`, pewpew.room.live.RigLive), and answers once it
@@ -73,7 +74,7 @@ from pewpew.aura.master import Master
 from pewpew.aura.triggers import Triggers
 from pewpew.aura.variety import Made, Variety, fade_to, in_background
 from pewpew.compose import Knob, Look, layer_address
-from pewpew.compose.stack import DEFAULT_FADE, check_fade, check_on_off, parse_fade
+from pewpew.compose.stack import DEFAULT_FADE, check_fade, check_on_off, parse_fade, parse_master
 from pewpew.errors import Refusal, describe_exception, unknown
 from pewpew.fx import catalog as book
 from pewpew.fx.codec import MAX_LAYERS, out_id
@@ -110,13 +111,14 @@ REQUESTS: dict[str, tuple[tuple[str, object], ...]] = {
     "surprise": (("seed", None),),
     "vary": (("strength", None), ("seed", None)),
     "keep": (),
-    "save": (("name", None), ("fade", None), ("master", True)),
+    "save": (("name", None), ("fade", None)),
     "delete": (("name", None),),
     "rename": (("name", None), ("to", None)),
     "cycle": (("name", None), ("on", None)),
     "drift": (("name", None), ("on", None)),
     "favorite": (("name", None), ("on", None)),
     "fade": (("name", None), ("fade", None)),
+    "level": (("name", None), ("level", None)),
     "idle_cycle": (("idle", KEEP), ("each", KEEP)),
     "arm": (("on", None),),
     "fire": (("name", None), ("value", None)),
@@ -407,12 +409,13 @@ class AuraControl:
         return self._ask(lambda: self._edited(self._deck.fader.current.set_front(paths)), "the front is still changing")
 
     def master(self, value: object) -> str | None:
-        """Set the master level, at most the cap."""
+        """Set the master level, the room's dim, at most the cap. Not
+        operator input to the looks: the idle cycle runs on."""
         reason = self._master.check(value)
         if reason is not None:
             return reason
         level = float(value)  # type: ignore[arg-type]
-        self._calls.call_soon(lambda: self._operator(lambda: self._master.set(level)))
+        self._calls.call_soon(lambda: self._master.set(level))
         return None
 
     def blackout(self, on: object) -> str | None:
@@ -436,8 +439,9 @@ class AuraControl:
         seconds or its own fade; a running fade ends first. Only a run that
         takes looks accepts one. It is checked as the looks file's loader
         checks a look, and runs unsaved, with no look current, until a save
-        keeps it. A look refused never starts,
-        also when the loop is too busy to take it in time."""
+        keeps it. Its own level (`master`; left out, 1) moves the level
+        the master applies over the fade, as a recall does. A look refused
+        never starts, also when the loop is too busy to take it in time."""
         if not self._accept_looks:
             return NO_LOOKS
         if not isinstance(look, dict):
@@ -477,16 +481,14 @@ class AuraControl:
         preview page sends that `save` itself."""
         return self.save(None)
 
-    def save(self, name: object = None, fade: object = None, master: object = True) -> str | None:
+    def save(self, name: object = None, fade: object = None) -> str | None:
         """Save the live state as look `name`, or with no name under the
         name it offers: a made look's (`surprise 7`), else a copy's of the
         current look, else `kept`, with a number past the first one taken
-        (`Looks.offered`). `master` False leaves the master out, and None
-        keeps the replaced look's choice."""
+        (`Looks.offered`), at the level that plays (`Looks.save`)."""
         return self._look(
             name, fade, "is still saving",
-            lambda looks: looks.save(name, fade, master),  # type: ignore[arg-type]
-            check_on_off("save's master", master) if master is not None else None,
+            lambda looks: looks.save(name, fade),  # type: ignore[arg-type]
             nameless=True,
         )
 
@@ -536,6 +538,15 @@ class AuraControl:
             name, fade, "is still changing",
             lambda looks: looks.set_fade(name, fade),  # type: ignore[arg-type]
             None if fade is not None else "a look's fade needs a number of seconds",
+        )
+
+    def level(self, name: object, level: object) -> str | None:
+        """Set a look's own level, 0 to 1, leaving its knobs as saved
+        (`Looks.set_level`)."""
+        return self._look(
+            name, None, "is still changing",
+            lambda looks: looks.set_level(name, level),  # type: ignore[arg-type]
+            parse_master(level)[1],
         )
 
     def idle_cycle(self, idle: object = KEEP, each: object = KEEP) -> str | None:
@@ -715,13 +726,12 @@ class AuraControl:
         look = self._ready(doc)
         if isinstance(look, Refusal):
             return look
-        if look.master is not None and (reason := self._master.check(look.master)) is not None:
-            return Refusal(reason, "master")
-        reason = self._deck.recall(look, look.fade if fade is None else fade)
+        seconds = look.fade if fade is None else fade
+        t0 = self._deck.fader.t  # the crossfade's start: the last frame's time
+        reason = self._deck.recall(look, seconds)
         if reason is not None:
             return f"cannot start the look: {reason}"
-        if look.master is not None:
-            self._master.set(look.master)
+        self._master.set_look(1.0 if look.master is None else look.master, t0, seconds)
         if self._looks is not None:
             self._looks.leave()
         logger.info("started a look a client sent")

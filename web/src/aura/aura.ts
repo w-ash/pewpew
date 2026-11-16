@@ -1,5 +1,4 @@
 // The aura state (the `aura` message), and what the room shows.
-import { percent } from "../params/format";
 import type { StackState } from "../stack/stack";
 import { liveLook, unsaved, type LooksState } from "./looks";
 import type { TriggersState } from "./triggers";
@@ -10,6 +9,7 @@ export interface AuraState {
   /** Whether a crossfade runs, whatever started it, and how far, in steps of 0.05 (null between fades). */
   readonly fading: boolean;
   readonly progress: number | null;
+  /** The brightness: the room's dim, which no look moves. */
   readonly master: number;
   /** The master's cap, set at launch. */
   readonly cap: number;
@@ -28,15 +28,12 @@ export interface Now {
   readonly changed: boolean;
   /** What plays is no saved look (a made look), which a save keeps (`saveOf`). */
   readonly draft: boolean;
-  /** The brightness (the master), as a percent. */
-  readonly master: string;
 }
 
 export function nowOf(aura: AuraState): Now {
   const { looks, triggers } = aura;
   const live = liveLook(looks, triggers);
-  const master = percent(aura.master);
-  if (live !== null) return { name: live, changed: live === looks?.current && unsaved(looks), draft: false, master };
+  if (live !== null) return { name: live, changed: live === looks?.current && unsaved(looks), draft: false };
   const draft = looks?.made ?? looks?.offered ?? null;
-  return { name: draft ?? "", changed: false, draft: draft !== null, master };
+  return { name: draft ?? "", changed: false, draft: draft !== null };
 }

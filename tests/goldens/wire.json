@@ -791,12 +791,14 @@
             "name": "warm",
             "cycle": true,
             "fade": 0.0,
+            "level": 1.0,
             "drift": false
           },
           {
             "name": "cool",
             "cycle": false,
             "fade": 0.0,
+            "level": 1.0,
             "drift": false
           }
         ],
@@ -1472,12 +1474,14 @@
             "name": "warm",
             "cycle": true,
             "fade": 0.0,
+            "level": 1.0,
             "drift": false
           },
           {
             "name": "cool",
             "cycle": false,
             "fade": 0.0,
+            "level": 1.0,
             "drift": false
           }
         ],
@@ -2091,8 +2095,7 @@
     "keep": [],
     "save": [
       "name",
-      "fade",
-      "master"
+      "fade"
     ],
     "delete": [
       "name"
@@ -2116,6 +2119,10 @@
     "fade": [
       "name",
       "fade"
+    ],
+    "level": [
+      "name",
+      "level"
     ],
     "idle_cycle": [
       "idle",

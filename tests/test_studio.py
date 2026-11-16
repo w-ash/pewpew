@@ -1169,7 +1169,9 @@ def test_frames_carry_the_previews_states_in_its_wire_text():
     assert texts["health"] is None  # a session has no health monitor
     assert texts["power"] is None  # nor a power reading without a limiter
     assert texts["arrangement"] is None and texts["report"] is None  # nor a rig file
-    assert json.loads(texts["aura"])["master"] == BOOK.looks["tide"].master  # the start look's master
+    aura = json.loads(texts["aura"])
+    # The room's master starts at the cap; the start look's own level is the look's.
+    assert aura["master"] == 1.0 and aura["looks"]["items"][0]["level"] == BOOK.looks["tide"].master
 
 
 def test_two_sessions_with_one_seed_stream_the_same_frames():

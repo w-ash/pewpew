@@ -180,7 +180,7 @@ typed in `web/src/wire/protocol.ts`), with the same wire text: the session sends
     JSON form), `{"type":"look","look":{...},"fade"?}` (one look in the looks file's form, such
     as a `GET /api/looks` entry), `add_layer`, `remove_layer`, `move_layer`, `front`,
     `master`, `blackout`, `surprise`, `vary`, `arm` and `fire`. A request that needs a looks file
-    (`recall`, `save`, `keep`, `delete`, `cycle`, `fade`), boards (`scan`, `rebind`) or a room
+    (`recall`, `save`, `keep`, `delete`, `cycle`, `fade`, `level`), boards (`scan`, `rebind`) or a room
     (`blink`) is refused. A session makes one look at a time: a `surprise` or `vary` sent while
     one is being made is refused at once;
   - `{"type":"pause"}` and `{"type":"resume"}`, which the page sends when its tab is hidden or

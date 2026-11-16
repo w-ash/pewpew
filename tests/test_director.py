@@ -402,15 +402,18 @@ def test_a_wait_as_long_as_a_turn_keeps_shuffle_going_and_the_same_inputs_give_t
     the cycle goes on; holding (`idle` null) stops it. Every step is on
     engine time from a FakeClock, so two runs give byte-identical frames."""
 
-    def run(folder: Path) -> tuple[list[bytes], list[str | None], list[float | None]]:
+    def run(folder: Path, dim: bool = False) -> tuple[list[bytes], list[str | None], list[float | None]]:
         folder.mkdir()
         rig = times_rig(folder)
         frames, currents, nexts = [], [], []
         for k, t in enumerate(FakeClock().frames(400, fps=10.0)):
             if k == 20:  # at 2 s: shuffle, a look every 3 s
                 assert ask(rig, idle=3, each=3) is None
-            if k == 150:  # at 15 s: a touch, as a brightness change is
+            if k == 100 and dim:  # at 10 s: the room's dim, which is no input to shuffle
                 assert rig.control.master(0.5) is None
+                rig.calls.drain()
+            if k == 150:  # at 15 s: a touch, as a blackout is
+                assert rig.control.blackout(False) is None
                 rig.calls.drain()
             if k == 300:  # at 30 s: hold
                 assert ask(rig, idle=None) is None
@@ -421,6 +424,7 @@ def test_a_wait_as_long_as_a_turn_keeps_shuffle_going_and_the_same_inputs_give_t
 
     frames, currents, nexts = run(tmp_path / "a")
     assert (frames, currents, nexts) == run(tmp_path / "b")
+    assert (frames, currents, nexts) == run(tmp_path / "c", dim=True)  # shuffle keeps its countdown
     changes = [k for k in range(1, len(currents)) if currents[k] != currents[k - 1]]
     assert set(currents[:50]) == {"red"}  # the first turn: 3 s from the request at 2 s
     assert nexts[20] == pytest.approx(5.0) and nexts[150] == pytest.approx(18.0)
