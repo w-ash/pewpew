@@ -5650,6 +5650,22 @@ is removed.
 - archive: https://web.archive.org/web/20261002161049/https://vite.dev/guide/backend-integration  # snapshot 2026-10-02
 - relevance: for HTML served by a backend rather than Vite; `build.manifest` writes a manifest that "maps source files to their build outputs and dependencies", with each chunk's `imports` ("statically imported chunks"), `dynamicImports` ("dynamically imported chunks") and `css`, so a backend can tell which built files a page loads and which load on demand.
 
+### [S1397] QLC+ 4.13.1 user manual — Grand Master, playbacks
+- type: docs
+- url: https://www.qlcplus.org/downloads/4.13.1/QLC+_4.13.1_user_manual.pdf
+- author: QLC+ project
+- accessed: 2026-11-15
+- archive: http://web.archive.org/web/20250601091906/https://www.qlcplus.org/downloads/4.13.1/QLC+_4.13.1_user_manual.pdf  # snapshot 2025-06-01
+- relevance: the Grand Master "is used as the final master slider before values are written to the actual physical DMX hardware"; in its Reduce mode "Grand Master at 50% will result in all affected channels being reduced to 50% of their current values" (section "Grand Master"), while each playback is "used to adjust their overall intensity of the cue" (section "Controls - Playback"): one room-wide master scales whatever level each cue sets.
+
+### [S1398] MADRIX 5 help — Storages: the Storage Place Submaster
+- type: docs
+- url: https://help.madrix.com/m5/html/madrix/hidd_user_interface_storage_field.html
+- author: inoage GmbH (MADRIX)
+- accessed: 2026-11-15
+- archive: http://web.archive.org/web/20260610090620/https://help.madrix.com/m5/html/madrix/hidd_user_interface_storage_field.html  # snapshot 2026-06-10
+- relevance: LED-pixel software where each effect slot keeps its own intensity: the Storage Place Submaster "adjust[s] the intensity of the complete effect including all of its Layers", "can be set up for every Storage Place individually", and "does not control the main output brightness": "If you want to adjust the overall intensity, you need to use the Submaster Deck A/Deck B or the Master". The Master page (hidd_gui_levels.html) says "The Master controls the overall brightness of the Main Output".
+
 ## Block S1400–S1449 — RA-25 Layered effects & effect programs
 
 ### [S1400] hydra-synth (Hydra live-coding video synth)

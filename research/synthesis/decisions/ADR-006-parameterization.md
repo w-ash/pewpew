@@ -224,7 +224,10 @@ contradict it.
   never crosses the socket), that pattern's param values and, optionally,
   the master; leaving the master out
   leaves it alone on recall. WLED presets may omit brightness [S554], and
-  Chromatik snapshots choose what they store [S1265]. Each look also stores
+  Chromatik snapshots choose what they store [S1265]. *(Since 2026-11-15 a
+  look's `master` is its own level, 0 to 1, which the room's master
+  scales, and a recall never moves the master; see the amendment "the
+  room's dim and the look's level".)* Each look also stores
   its own `fade` (seconds, default 2) and a `cycle` flag. A param the look
   omits starts at its default. On recall, a stored value that no longer fits
   the pattern's declaration also starts at its default, as in this ADR's
@@ -266,7 +269,9 @@ contradict it.
   "blend frames, never engines", for two frames; WLED's transition instead
   copies the whole segment [S645:wled00/FX_fcn.cpp#L1330-L1367]. The master
   stays one scalar outside the blend: a look's stored master is set when
-  its fade starts.
+  its fade starts. *(Since 2026-11-15 the scalar is the master times the
+  look's level, and the level moves over the fade; see the amendment "the
+  room's dim and the look's level".)*
 - **A recall during a fade waits for that fade to finish**, then starts
   [S1265]. Only one recall waits, and a newer one replaces it, so the
   longest wait is the rest of the fade that is running. The page shows the
@@ -293,7 +298,8 @@ contradict it.
 - **"Changed since saved."** Once the live pattern, a param value, or a
   stored master moves off the look last recalled or saved, the page marks
   that look as changed. This is grandMA3's changed-since-stored idea
-  [S1269]. *(Since 2026-11-05 a pattern pick leaves every look, so no look
+  [S1269]. *(Since 2026-11-15 the master is never a change; see the
+  amendment "the room's dim and the look's level".)* *(Since 2026-11-05 a pattern pick leaves every look, so no look
   is current, rather than marking the last one changed.)*
 - **Triggers section (added 2026-11-04).** The looks file also carries a
   `triggers` section mapping event names to looks; its shape and the hold
@@ -1191,3 +1197,91 @@ Status stays **Proposed**.
 - **An unseeded or wall-clock draw.** The same file would play
   differently on each run, against pewpew's determinism rule (T-1…T-5);
   a stream per change number keeps each draw its own [S1412].
+
+## Amendment (2026-11-15) — the room's dim and the look's level
+
+A look could store the master, a recall set the master to it, and a
+master off the stored value marked the look changed (the 2026-10-30
+amendment above). Most saved looks store one, to balance looks against
+each other. Two UX reviews of the Console ranked the result its worst
+problem: one press of brightness − on a saved look marked it changed,
+shuffle then waited ("waits: save or revert"), each look tile took two
+presses, and the one way out, revert, put the brightness back up. A
+person dims the room while looking at the lights; that is not an edit
+to the look, and the dim must hold when the look changes. The
+maintainer's decision. Code: `src/pewpew/aura/master.py` (`set_look`,
+`look_at`), `src/pewpew/aura/looks.py` (`set_level`, `save`, `_begin`),
+`src/pewpew/aura/control.py` (`master`, `level`, `_play`),
+`web/src/deck/LookEditor.tsx` (`LookSettings`).
+
+Status stays **Proposed**.
+
+### Decision
+
+- **The master is the room's dim.** It is the Console's brightness, under
+  the launch's cap as before (`--master-cap`). No recall, revert, idle
+  cycle step, trigger hold or save moves it. Moving it is never an edit:
+  it marks no look changed, needs no save, and is no operator input to
+  the idle cycle, so shuffle neither waits nor restarts its count.
+- **A look's stored value is the look's own level, 0 to 1.** The looks
+  file keeps the key `master` and its version, so every file reads as it
+  did; left out is 1. The LEDs get the master times the level. With the
+  master at full, a file plays the light it played before. The level is
+  a look setting, as the look's fade is: set from the look's settings,
+  written to the file at once, never an edit (the `level` request). A
+  save keeps the level that plays, so a look saved as new from a playing
+  look keeps that look's level; the save's `master` field, which chose
+  whether a look held the master, is gone (a client that sends it is
+  passed over).
+- **A recall moves the level over its fade.** The level goes from the old
+  look's to the new look's on the crossfade's line, by engine time, so
+  the outgoing look keeps about its own level as it fades out; a fade of
+  0 changes it at once. A look sent whole (`look`) does the same. A made
+  look keeps the level that plays.
+- **A trigger hold leaves the master and the level.** The held look plays
+  at the level of the look it interrupts, as a hold played at the
+  operator's master before; the return gives the operator's look its own
+  level.
+
+### Consequences
+
+- A dim holds across recalls, shuffle and holds; a look tile takes one
+  press after a dim, and shuffle keeps its countdown.
+- With a cap below 1 the room starts at the cap and a look plays at the
+  cap times its level, where before a stored master replaced the cap's
+  start. A stored level is never refused for the cap (a stored master
+  above it was refused at load), since the product stays under the cap.
+- A look's level enters the aura state's `looks.items` (`level`).
+
+### Evidence
+
+- [S1397] QLC+'s Grand Master is "the final master slider before values
+  are written" to the hardware; in its Reduce mode "Grand Master at 50%
+  will result in all affected channels being reduced to 50% of their
+  current values", while each playback is "used to adjust their overall
+  intensity of the cue": a room-wide master scales whatever level a cue
+  sets.
+- [S1398] MADRIX, LED pixel software, gives each Storage Place (one
+  effect) its own Submaster, which sets "the intensity of the complete
+  effect including all of its Layers", set up "for every Storage Place
+  individually", and says it "does not control the main output
+  brightness": the overall intensity is the Master's. A level per look
+  and one master for the room are separate controls.
+
+### Rejected alternatives
+
+- **Only stop counting the brightness as an edit, while a recall still
+  sets it.** With shuffle on, a dim would last only until the next look,
+  and the room would jump back up each turn; a dim must hold when the
+  look changes, as MADRIX's Master is no Storage Place's [S1398].
+- **A recall leaves the brightness alone, and the stored value is
+  dropped.** The stored values balance looks against each other; without
+  them a dim look and a bright one play at one level, where per-effect
+  [S1398] and per-cue [S1397] intensity both keep that balance.
+- **Jump the level when the recall starts**, as the master jumped. The
+  outgoing look would change brightness in one frame before it fades
+  out; the level on the crossfade's own line costs one interpolation a
+  frame and changes no frame of a recall between looks of one level.
+- **Keep the cap check on a stored level.** The level is a fraction of
+  the room's dim, so the product never passes the cap; refusing a file
+  for a level of 1 under a cap of 0.8 refuses most files.

@@ -33,9 +33,9 @@ const TOLD_MS = 4000;
  * saved look (a made look, by its label); then the
  * header's one primary, save, shown only while there is something to save (RA-27b §4 B): one press saves the
  * edits into the look, or keeps the draft under the name it offers, each keeping the look's own fade and its
- * choice of holding the brightness. With MAX_LOOKS saved, a draft's save is off, and a press says why under
+ * level. With MAX_LOOKS saved, a draft's save is off, and a press says why under
  * the header. While a layer fails, save says so and takes two, as the save keeps what fails. Its ▾ opens
- * "save as new…" in place; the look's "⋯" opens its settings: its own fade, whether shuffle plays it, then
+ * "save as new…" in place; the look's "⋯" opens its settings: its own fade and level, whether shuffle plays it, then
  * save as new…, rename…, revert (while changed) and delete. Each form opens in view, and Esc closes it, focus back on its
  * opener; "save as new…" and "rename…" take focus to the name box, its text selected, and while it is open, keys on it or
  * its opener are typing, never shortcuts. `k` presses save, or, with nothing to save, says why under the
@@ -146,13 +146,13 @@ export function LookPanel({ titleId: given }: { titleId?: string }) {
     if (save.kind === "over") {
       const { name } = save;
       expect((l) => (l.current === name && !l.changed ? `${name} saved` : null));
-      sender.send({ type: "save", name, fade: null, master: null });
+      sender.send({ type: "save", name, fade: null });
       return;
     }
     // A draft: the engine names it, as it offers, and answers once it is saved.
     setSaving(true);
     expect((l) => (l.current !== null ? `${l.current} saved` : null));
-    void sender.ask({ type: "save", name: null, fade: null, master: null }).finally(() => setSaving(false));
+    void sender.ask({ type: "save", name: null, fade: null }).finally(() => setSaving(false));
   };
   const esc = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || !open) return;
@@ -257,12 +257,7 @@ export function LookPanel({ titleId: given }: { titleId?: string }) {
         <div ref={forms} className="look-forms" data-own-keys={typing}>
           {looks && (
             <div id={saveId} hidden={open !== "save"}>
-              <LookEditor
-                looks={looks}
-                triggers={triggers}
-                master={now.master}
-                onSave={settled}
-              />
+              <LookEditor looks={looks} triggers={triggers} onSave={settled} />
             </div>
           )}
           {looks && current !== null && (

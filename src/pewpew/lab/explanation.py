@@ -84,7 +84,7 @@ def explain(look: LookDoc, *, name: str | None = None, colorway: str | None = No
     shown = staged.look
     stack = ", then ".join(f"{layer.id} ({_mix(layer)})" for layer in shown.layers)
     count = len(shown.layers)
-    master = "leaves the master alone" if shown.master is None else f"sets the master to {shown.master:g}"
+    master = f"plays at level {1.0 if shown.master is None else shown.master:g} under the room's brightness"
     cycle = "plays in the idle cycle" if shown.cycle else "stays out of the idle cycle"
     summary = (
         f"{count} layer{'s' if count != 1 else ''}, bottom first: {stack}. Seed {shown.seed}; the look {master}, "

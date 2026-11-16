@@ -22,7 +22,8 @@ interface Props {
   readonly lead?: ReactNode;
 }
 
-/** The brightness (the master), one control on every screen, laid out as a knob's: its head names it, ☀
+/** The brightness (the master), the room's dim: the LEDs get it times the look's own level, no look moves it
+ * and a change is never an edit to the look. One control on every screen, laid out as a knob's: its head names it, ☀
  * and the word, with its max and the max's "?", whose note opens under it, and ends with `lead`
  * (blackout); under it its slider, dragged by its thumb (a touch on the track does nothing, so a stray
  * tap cannot jump the room), and a knob's typed entry (`NumberEntry`: − and + step it by 5%, a typed level

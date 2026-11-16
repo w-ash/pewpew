@@ -108,7 +108,7 @@ const SHAPES: { readonly [T in ServerMessage["type"]]: Shape } = {
           items: true, favorites: true, current: true, changed: true, held_changed: true, fading: true, progress: true, pending: true, cycling: true, idle: true, dwell: true,
           idle_off: true, next: true, made: true, offered: true, saved: true,
         }),
-        fields: { items: { keys: keys<LookItem>({ name: true, cycle: true, fade: true, drift: true }) } },
+        fields: { items: { keys: keys<LookItem>({ name: true, cycle: true, fade: true, level: true, drift: true }) } },
       },
       triggers: {
         keys: keys<TriggersState>({ armed: true, names: true, cues: true, held: true, last: true }),
@@ -205,13 +205,14 @@ const CONTROLS: { readonly [K in Control]: Fields<K> } = {
   surprise: { seed: true },
   vary: { strength: true, seed: true },
   keep: {},
-  save: { name: true, fade: true, master: true },
+  save: { name: true, fade: true },
   delete: { name: true },
   rename: { name: true, to: true },
   cycle: { name: true, on: true },
   drift: { name: true, on: true },
   favorite: { name: true, on: true },
   fade: { name: true, fade: true },
+  level: { name: true, level: true },
   idle_cycle: { idle: true, each: true },
   arm: { on: true },
   fire: { name: true, value: true },
@@ -320,7 +321,7 @@ test("every message decodes through the wire and the store, and reads through th
   expect(declared.filter(isSignal).map((p) => sectionOf(p, stack.layers, stack.signals)?.title)).toEqual([
     "breath · LFO", "breath · LFO", "breath · LFO", "macro · macro",
   ]);
-  expect(nowOf(aura)).toEqual({ name: "cool", changed: false, draft: false, master: "80%" });
+  expect(nowOf(aura)).toEqual({ name: "cool", changed: false, draft: false });
   expect(lookStatus(aura.looks!, aura.triggers, "warm")).toMatchObject({ returnsTo: true, held: false });
   expect(cueText("door", aura.triggers!.held, 0)).toBe("door · 9s");
   expect(lastText(aura.triggers!.last).text).toBe("door fired");

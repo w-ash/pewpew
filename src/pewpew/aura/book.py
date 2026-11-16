@@ -1,7 +1,8 @@
 """The looks file: saved looks, the idle cycle and the room-event triggers.
 
 A look is ADR-006's preset shape, a partial state: its layers
-(pewpew.compose.stack), bottom first, and optionally the master. It also
+(pewpew.compose.stack), bottom first, and optionally its own level (the
+`master` key, 0 to 1; left out, 1), which the room's master dims. It also
 carries its own `fade` time and a `cycle` flag for the idle cycle. Looks
 live in one JSON file on the laptop (`run LOOKS`), never on the
 boards: writing a WLED preset freezes the board's lights for seconds
@@ -305,10 +306,9 @@ class LookBook:
 # ---- reading and writing the file -----------------------------------------
 
 
-def parse_looks(data: bytes | str, *, cap: float = 1.0) -> LookBook:
+def parse_looks(data: bytes | str) -> LookBook:
     """Validate looks-file JSON text. Raises LookError listing every problem.
 
-    `cap` is the launch's master cap: a stored master above it is refused.
     Whether each route reaches a knob is not checked here; see
     `route_reasons`.
     """
@@ -337,7 +337,7 @@ def parse_looks(data: bytes | str, *, cap: float = 1.0) -> LookBook:
         if (reason := check_name(name)) is not None:
             problems.append(reason)
             continue
-        look, found = decode_look(item, where=f"look {name!r}", cap=cap)
+        look, found = decode_look(item, where=f"look {name!r}")
         problems.extend(found)
         if look is not None:
             looks[name] = look
@@ -464,10 +464,10 @@ def _triggers(raw: Any, looks: Mapping[str, Any], problems: list[str]) -> dict[s
     return out
 
 
-def load_looks(path: Path, **kw: Any) -> LookBook:
+def load_looks(path: Path) -> LookBook:
     """Read and validate a looks file. Raises OSError as the filesystem
     does, LookError for the content."""
-    return parse_looks(Path(path).read_bytes(), **kw)
+    return parse_looks(Path(path).read_bytes())
 
 
 def examples_book(folder: Path) -> LookBook:

@@ -360,7 +360,7 @@ def test_no_refusal_over_the_socket_names_a_path(served_from_a_private_folder, m
     messages = [
         {"type": "recall", "name": "nosuch"}, {"type": "recall", "name": "../looks.json"},
         {"type": "recall", "name": 7}, {"type": "recall", "name": "blue", "fade": -2},
-        {"type": "save", "name": "/etc/passwd"}, {"type": "save", "name": "ok", "master": "yes"},
+        {"type": "save", "name": "/etc/passwd"}, {"type": "level", "name": "blue", "level": "../looks.json"},
         {"type": "delete", "name": "blue"}, {"type": "cycle", "name": "blue", "on": 1},
         {"type": "fire", "name": 7}, {"type": "fire", "name": "../looks.json"},
         {"type": "fire", "name": "cue", "value": "x"}, {"type": "arm", "on": 1},
@@ -546,12 +546,12 @@ def test_a_save_with_no_name_keeps_the_made_look_under_the_name_it_offers_with_i
     next_of(ws, "ack")
     state = rig.looks.state()
     assert (state["made"], state["offered"]) == ("surprise 7", "surprise 7")  # what the page shows before it saves
-    ws.send(json.dumps({"type": "save", "id": "k", "name": None, "fade": None, "master": None}))
+    ws.send(json.dumps({"type": "save", "id": "k", "name": None, "fade": None}))
     assert next_of(ws, "ack") == {"type": "ack", "id": "k", "control": "save"}
     saved = rig.looks.book.looks["surprise 7"]
     assert rig.looks.book.current == "surprise 7" and rig.looks.state()["made"] is None
-    # The made look's fade, not the default; a new look holds the master.
-    assert saved.fade == 0.0 != DEFAULT_FADE and saved.master is not None
+    # The made look's fade, not the default, and the level that plays, 1, which the file leaves out.
+    assert saved.fade == 0.0 != DEFAULT_FADE and saved.master is None
     assert rig.looks.state()["offered"] == "surprise 8"  # a save with no name now copies it, counted on
     ws.send(json.dumps({"type": "save", "id": "x", "name": None, "fade": "slow"}))
     assert next_of(ws, "refused")["reason"].startswith("fade")

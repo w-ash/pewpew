@@ -823,7 +823,7 @@ def test_explain_tells_each_layer_and_knob_the_same_way_every_time():
     words = explain(DUO)
     assert words == explain(json.dumps(DUO))
     assert words.summary.startswith("2 layers, bottom first: base (normal blend at opacity 1), then top")
-    assert "sets the master to 0.8" in words.summary
+    assert "plays at level 0.8 under the room's brightness" in words.summary
     assert words.layers[0].knobs[0] == "waves.freq = 4 (0.5..32): More stripes across the room"
     assert words.layers[0].about.startswith("2 nodes: waves (osc, Oscillator): Stripes along one axis")
     assert words.layers[1].mix == "screen blend at opacity 0.5"

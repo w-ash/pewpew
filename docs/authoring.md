@@ -216,6 +216,19 @@ lowercase letters, digits or `_`. A node's `args` are its op's knobs
 (opacity 1, blend normal, enabled), and a look holds at most 16 layers. The whole file, with the idle cycle and the triggers, is described
 in the docstring of `src/pewpew/aura/book.py`.
 
+A look's `master` is its own **level**, 0 to 1 (left out, 1): how bright
+it plays beside the other looks. The key keeps the name `master`, so a
+looks file of any age reads as it is and plays the same light while the
+brightness is at full. The LEDs get the page's **brightness** (the
+master, the room's dim, under the launch's cap) times the level. A recall
+moves the level to the new look's over the recall's fade, with the
+crossfade, and never moves the brightness; a trigger's hold plays its look
+at the level that was playing. Moving the brightness is never an edit to
+the look: the look stays saved, needs no save, and shuffle runs on. A
+save keeps the level that plays. The Console sets a look's level in its
+`⋯` settings, as a percent, written to the file at once as its fade is; a
+client sends `{"type": "level", "name": "dusk", "level": 0.8}`.
+
 Every knob has an address, which the page, a `set`, `observe` and every
 refusal use:
 
@@ -729,7 +742,8 @@ random (`walk`), flare, beat, envelope (`env`), audio follower (`band`),
 macro (`knob`) and smooth. A knob a route moves reads `modulated by ‘breath’
 ±0.2 Hz`: ± for a modulator that swings both ways (`lfo`, `walk`, a
 `smooth` of either), and the route's own sign, + or −, for one that gives a
-level. The master is the page's **brightness**, its cap its **max**; the
+level. The master is the page's **brightness**, its cap its **max**, and a
+look's `master` is its **level**; the
 idle cycle is **shuffle**; arming the triggers turns **cues on**; a node is
 a **step**; and a look's `front` knobs are its **main knobs**.
 
@@ -761,7 +775,7 @@ it instead, its motion carrying on. It is the look playing, not an
 unsaved edit, so the cycle runs on. A look that drifts keeps its own drift. Left out, it is
 false, and a file written before it replays to the same frames.
 
-Any operator input stops the cycle, and it starts again after `idle` more
+Any operator input but the brightness stops the cycle, and it starts again after `idle` more
 seconds untouched; an `idle` no longer than the shortest dwell keeps it
 going, since after a touch the look plays at most one turn. The Console's
 **shuffle** row, under the make actions, holds the one choice: its switch

@@ -12,9 +12,18 @@ journal is the live stack when the first hold began (LedFx's silence scene
 [S1266]); later holds replace the look and the deadline but
 keep the journal, and a hold of the look already held only moves the
 deadline, so the look does not restart. An override never moves the
-master: the master stays the operator's. An operator recall, save, sent
+master or the level: the held look plays at the level of the look it
+interrupts, and the return gives the operator's look its own level. An operator recall, save, sent
 look or layer edit during a hold ends it, and the aura does not return: the
 operator wins.
+
+The master (pewpew.aura.master) is the room's dim, the operator's alone:
+no recall, save, hold or idle cycle step moves it, and it is never an
+edit. A look's own level (its `master` key; None: 1) is a setting, as
+its fade is (`set_level`): a recall moves the level the master applies
+to the new look's over the recall's fade, in step with the crossfade,
+and a save keeps the level that plays. A made look keeps the level that
+plays; a save stores it.
 
 A saved look with a `colorway_drift` that is on changes colorway by
 itself while it is current (`before_frame`): after a dwell drawn from
@@ -59,7 +68,7 @@ from pewpew.aura.director import Director, Slot
 from pewpew.aura.master import Master
 from pewpew.aura.variety import Made, Submit, Variety, fade_to, in_background
 from pewpew.compose import DEFAULT_FADE, Layer, Look
-from pewpew.compose.stack import MAX_NAME, Drift, kept_drift, parse_fade, with_colorway, with_values
+from pewpew.compose.stack import MAX_NAME, Drift, kept_drift, parse_fade, parse_master, with_colorway, with_values
 from pewpew.errors import describe_exception, unknown
 from pewpew.fx.graph import Graph
 from pewpew.fx.surprise import Draw
@@ -77,6 +86,16 @@ IDLE_OFF = "this run keeps shuffle off"
 
 def _edited(look: Look) -> Edited:
     return look.layers, look.signals, look.front
+
+
+def _level(look: Look) -> float:
+    """Look `look`'s own level: its `master`, else 1."""
+    return 1.0 if look.master is None else look.master
+
+
+def _stored(level: float) -> float | None:
+    """Level `level` as a look stores it: None for 1, which a file leaves out."""
+    return None if level == 1.0 else level
 
 
 @dataclass(slots=True)
@@ -100,11 +119,10 @@ class _Drifting:
 
 class _Saved(NamedTuple):
     """What the last recall or save set: the layers and signals at their
-    live values (`_edited`), the master or None, and each knob's value
-    then, by address, as JSON: what a page reverts a knob to."""
+    live values (`_edited`), and each knob's value then, by address, as
+    JSON: what a page reverts a knob to."""
 
     edited: Edited
-    master: float | None
     values: Mapping[str, Any]
 
 
@@ -259,7 +277,7 @@ class Looks:
         changed = self.changed()
         timing = self._director.timing
         return {
-            "items": [{"name": name, "cycle": look.cycle, "fade": look.fade,
+            "items": [{"name": name, "cycle": look.cycle, "fade": look.fade, "level": _level(look),
                        "drift": look.drift is not None and look.drift.on} for name, look in book.looks.items()],
             "favorites": book.favorite_names,
             "current": book.current,
@@ -308,15 +326,13 @@ class Looks:
     def changed(self) -> bool:
         """Whether the live state has moved off the look last recalled or
         saved, or the made look that plays as it started: another node,
-        param value or mix on a layer, or another master level when the
-        look stores one. False while a trigger holds a look: the hold is
-        not an edit, and the aura returns from it."""
+        param value or mix on a layer. The master is the room's, never an
+        edit. False while a trigger holds a look: the hold is not an edit,
+        and the aura returns from it."""
         recalled = self._recalled
         if recalled is None or not self._compared():
             return False
-        if _edited(self._deck.snapshot()) != recalled.edited:
-            return True
-        return recalled.master is not None and self._master.level != recalled.master
+        return _edited(self._deck.snapshot()) != recalled.edited
 
     def _compared(self) -> bool:
         """Whether `changed` compares the live state with `_recalled`: a
@@ -330,7 +346,7 @@ class Looks:
         compare the live state with it from now on."""
         current = self._book.current
         assert current is not None, "a run starts in the current look"
-        self._recalled = self._saved(self._book.looks[current].master)
+        self._recalled = self._saved()
         self._drift_from(current)
 
     def recall(self, name: str, fade: float | None = None, colorway: str | None = None) -> str | None:
@@ -349,16 +365,15 @@ class Looks:
             return None
         return self._start(name, fade, colorway)
 
-    def save(self, name: str | None = None, fade: float | None = None, master: bool | None = True) -> str | None:
+    def save(self, name: str | None = None, fade: float | None = None) -> str | None:
         """Save the live state as look `name`, replacing one of that name;
         None saves it under the name it offers (`offered`), with the made
         look's fade, and not while a trigger holds a look: the live state is
         then the held look, not the operator's. `fade` is stored when given;
-        otherwise the replaced look's fade, or the default. `master` False
-        leaves the master out of the look, and None keeps the replaced
-        look's choice (a new look holds it). A replaced look keeps its place
-        in the idle cycle; a new one joins it when every other look is in
-        it. Returns why not, or None."""
+        otherwise the replaced look's fade, or the default. The look's level
+        is the level that plays (`_stored`); the master is never stored. A
+        replaced look keeps its place in the idle cycle; a new one joins it
+        when every other look is in it. Returns why not, or None."""
         if name is None:
             if (held := self._hold) is not None:
                 return f"{held.trigger} is playing {held.look}: save when it ends"
@@ -373,14 +388,12 @@ class Looks:
             if reason is not None:
                 return reason
         old = self._book.looks.get(name)
-        if master is None:
-            master = old is None or old.master is not None
         if old is None and len(self._book.looks) >= MAX_LOOKS:
             return f"there are already {MAX_LOOKS} looks; delete one first"
         others = self._book.looks.values()
         look = replace(
             self._deck.snapshot(),
-            master=self._master.level if master else None,
+            master=_stored(self._master.look),
             fade=fade if fade is not None else (old.fade if old else DEFAULT_FADE),
             cycle=old.cycle if old else bool(others) and all(other.cycle for other in others),
         )
@@ -388,7 +401,7 @@ class Looks:
         drifting = self._drifting
         reason = self._commit(self._book.with_look(name, look).with_current(name))
         if reason is None:
-            self._recalled = self._saved(look.master)
+            self._recalled = self._saved()
             self._made = None
             self.error = None
             self.release()
@@ -419,7 +432,7 @@ class Looks:
             return reason
         self.leave()
         self._made = made
-        self._recalled = self._saved(None)
+        self._recalled = self._saved()
         logger.info("started a made look, %s", made.label)
         return None
 
@@ -528,6 +541,22 @@ class Looks:
             return reason
         return self._commit(self._book.with_look(name, replace(look, fade=seconds)))
 
+    def set_level(self, name: str, level: float) -> str | None:
+        """Store `level` (0 to 1) as look `name`'s own level, as its fade is
+        stored: at once, and not an edit. The level of the current look
+        that plays moves there at once; a held look plays on at its level.
+        Returns why not, or None."""
+        look = self._book.looks.get(name)
+        if look is None:
+            return self._unknown(name)
+        value, reason = parse_master(level)
+        if value is None:
+            return reason
+        reason = self._commit(self._book.with_look(name, replace(look, master=_stored(value))))
+        if reason is None and name == self._book.current and self._made is None and self._hold is None:
+            self._master.set_look(value, self._fader.t)
+        return reason
+
     def set_cycle_times(self, idle: float | None | Keep = KEEP, each: float | Keep = KEEP) -> str | None:
         """Store the idle cycle's `idle` (seconds without input before it
         starts; None: off) and `each` (seconds each look plays), checked by
@@ -554,8 +583,8 @@ class Looks:
         running is replaced and keeps its journal; when it holds the same
         look and nothing waits, only its deadline moves. The look starts
         with its own fade, or waits for a running one and holds from the
-        frame it starts; it leaves the master alone. Returns why not, or
-        None."""
+        frame it starts; it leaves the master and the level alone. Returns
+        why not, or None."""
         look = self._book.looks.get(name)
         if look is None:
             return self._unknown(name)
@@ -566,10 +595,9 @@ class Looks:
             logger.info("trigger %s holds look %s for %gs", trigger, name, seconds)
             return None
         journal = held.journal if held is not None else self._journal()
-        look = replace(look, master=None)
         if self._fader.fading:
             def start(now: float) -> str | None:
-                reason = self._begin(look, name, None)
+                reason = self._begin(look, name, None, own=False)
                 hold = self._hold
                 if hold is not None and hold.look == name:
                     if reason is None:  # hold from this frame
@@ -583,7 +611,7 @@ class Looks:
 
             self._pending = _Recall(name, start, True)
             until = math.inf
-        elif (reason := self._begin(look, name, None)) is not None:
+        elif (reason := self._begin(look, name, None, own=False)) is not None:
             return reason
         else:
             # The journal holds a queued operator recall or return, and a
@@ -638,14 +666,17 @@ class Looks:
         return live
 
     def _snapshot(self) -> _Recall:
-        """A recall of the live stack."""
+        """A recall of the live stack, at the level of the look it is when
+        it returns, or with the level left as it is for no saved look."""
         current = self._book.current
         saved = self._book.looks.get(current) if current is not None else None
         look = replace(self._deck.snapshot(), fade=saved.fade if saved else DEFAULT_FADE)
         recalled = self._recalled
 
         def back(now: float) -> str | None:
-            reason = self._begin(look, current, None)
+            own = self._book.looks.get(current) if current is not None else None
+            reason = self._begin(look if own is None else replace(look, master=own.master), current, None,
+                                 own=own is not None)
             if reason is None:
                 self._recalled = recalled
             return reason
@@ -762,7 +793,7 @@ class Looks:
             look = with_colorway(look, colorway)
         if (reason := self._begin(look, name, fade)) is not None:
             return reason
-        self._recalled = self._saved(look.master)
+        self._recalled = self._saved()
         self._made = None
         self.error = None
         logger.info("recalled look %s", name)
@@ -821,24 +852,24 @@ class Looks:
             self._recalled = recalled._replace(edited=_edited(painted), values={**recalled.values, **values})
         logger.info("%s took colorway %s", by, name)
 
-    def _saved(self, master: float | None) -> _Saved:
+    def _saved(self) -> _Saved:
         """What `changed` compares the live state with from now on: the
-        running stack as it is, and `master`."""
-        return _Saved(_edited(self._deck.snapshot()), master, self._deck.controls.snapshot_json())
+        running stack as it is."""
+        return _Saved(_edited(self._deck.snapshot()), self._deck.controls.snapshot_json())
 
-    def _begin(self, look: Look, name: str | None, fade: float | None) -> str | None:
+    def _begin(self, look: Look, name: str | None, fade: float | None, *, own: bool = True) -> str | None:
         """Build `look`'s stack and fade to it; `name` labels it (None: the
-        journalled live state). Changes nothing unless every step that can
-        fail has passed."""
+        journalled live state). With `own`, the level moves to the look's
+        over the same fade, in step with the crossfade; else it stays.
+        Changes nothing unless every step that can fail has passed."""
         what = repr(name) if name is not None else "the look before the trigger"
-        reason = (
-            self._master.check(look.master) if look.master is not None else None
-        ) or self._deck.recall(look, look.fade if fade is None else fade)
-        if reason is not None:
+        seconds = look.fade if fade is None else fade
+        t0 = self._fader.t  # the crossfade's start: the last frame's time
+        if (reason := self._deck.recall(look, seconds)) is not None:
             return f"cannot recall {what}: {reason}"
         self._fading = name
-        if look.master is not None:
-            self._master.set(look.master)
+        if own:
+            self._master.set_look(_level(look), t0, seconds)
         return None
 
     def _commit(self, book: LookBook) -> str | None:

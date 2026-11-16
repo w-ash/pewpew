@@ -979,6 +979,16 @@ series (batch mode).
 
 ### Changed
 
+- The brightness is the room's dim and no look moves it (ADR-006 amendment). Dimming
+  no longer marks a saved look changed, shuffle keeps its countdown, a look tile takes
+  one press, and the dim holds when the look changes, by hand, by shuffle or by a cue.
+  The `master` a look stores is now that look's own level, 0 to 1: the lights get the
+  brightness times the level, and a recall moves the level to the new look's over its
+  fade. The looks file key keeps its name and the file its version, so a file plays as
+  it did while the brightness is at full. Set a look's level as a percent in its `⋯`
+  settings (written at once, as its fade is, with a `?` that says what it is). The save
+  form's "include brightness" switch is gone: a save keeps the level that plays. A
+  stored level is no longer refused for being above `--master-cap`.
 - `branches` and `particles` cost less per frame, with the same pixels: `branches`
   keeps which branches pass near which points while the points hold their places,
   under a `mirror`, `rotate` or `modulate` too (at 3,072 points, a frame under a

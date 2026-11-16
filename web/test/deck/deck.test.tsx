@@ -152,7 +152,7 @@ test("the arm switch is absent with no trigger to arm", async () => {
 });
 
 test("the live look is scrolled into view in its row, and only the row moves", async () => {
-  const items = Array.from({ length: 12 }, (_, i) => ({ name: `look${i}`, fade: 1, cycle: false, master: false, drift: false }));
+  const items = Array.from({ length: 12 }, (_, i) => ({ name: `look${i}`, fade: 1, cycle: false, level: 1, drift: false }));
   const { screen, receive } = await renderWired(
     <div className="panel" style={{ width: 320, height: 60, overflowY: "auto" }}>
       <Played />
@@ -231,7 +231,7 @@ test("the saved looks are one tab stop: the arrows move between them", async () 
 
 test("the looks' legend names only the signs shown now, each with its icon", () => {
   const looks = AURA.looks!;
-  const item = (name: string, cycle: boolean) => ({ name, cycle, fade: 2, drift: false });
+  const item = (name: string, cycle: boolean) => ({ name, cycle, fade: 2, level: 1, drift: false });
   const held = { ...AURA.triggers!, armed: true, held: { trigger: "door", look: "cool", until: 9 } };
   expect(looksAbout({ ...looks, items: [] }, null)).toEqual([]);
   expect(looksAbout({ ...looks, changed: true, items: [item("warm", true)] }, AURA.triggers)).toEqual([]); // nothing marked: "changed" is the header's
@@ -244,7 +244,7 @@ test("the looks' legend names only the signs shown now, each with its icon", () 
 
 test("arming cues and a cue's hold move no chip: ↩ lies in the current look's corner", async () => {
   await page.viewport(1440, 900);
-  const items = Array.from({ length: 9 }, (_, i) => ({ name: `look-${"x".repeat(i % 4)}${i}`, cycle: true, fade: 2, drift: false }));
+  const items = Array.from({ length: 9 }, (_, i) => ({ name: `look-${"x".repeat(i % 4)}${i}`, cycle: true, fade: 2, level: 1, drift: false }));
   const { receive } = await renderWired(
     <div data-wide="" style={{ width: 460 }}>
       <Played />
@@ -272,7 +272,7 @@ test("arming cues and a cue's hold move no chip: ↩ lies in the current look's 
 
 test("↻ marks the fewer: the looks shuffle plays, or, slashed, those it leaves out", async () => {
   const { screen, receive } = await renderWired(<Played />);
-  const item = (name: string, cycle: boolean) => ({ name, cycle, fade: 2, drift: false });
+  const item = (name: string, cycle: boolean) => ({ name, cycle, fade: 2, level: 1, drift: false });
   receive(aura({ looks: { ...AURA.looks!, items: [item("warm", true), item("cool", false), item("tide", true)], favorites: ["warm", "cool", "tide"] } }));
   await expect.element(screen.getByRole("button", { name: "cool, not in shuffle" })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "tide" })).toBeVisible();
@@ -325,13 +325,13 @@ test("save shows only while there is something to save; a changed look saves int
   await expect.element(screen.getByRole("button", { name: "save as new…" })).not.toBeInTheDocument();
   receive(aura({ looks: { ...AURA.looks!, changed: true } }));
   await save.click();
-  expect(sent).toEqual([{ type: "save", name: "warm", fade: null, master: null }]); // one press; its own fade and brightness choice kept
+  expect(sent).toEqual([{ type: "save", name: "warm", fade: null }]); // one press; its own fade and level kept
   expect(document.querySelectorAll('.look-head [data-variant="primary"]:not([data-square])')).toHaveLength(1);
   await screen.getByRole("button", { name: "save as new…" }).click();
   await screen.getByRole("textbox", { name: "look name" }).fill("new one");
   screen.getByRole("textbox", { name: "look name" }).element().focus();
   await userEvent.keyboard("{Enter}");
-  expect(sent.at(-1)).toEqual({ type: "save", name: "new one", fade: null, master: true });
+  expect(sent.at(-1)).toEqual({ type: "save", name: "new one", fade: null });
 });
 
 test("save as new… offers a name no look has, so its first press saves a copy; a taken name overwrites in two presses", async () => {
@@ -345,15 +345,32 @@ test("save as new… offers a name no look has, so its first press saves a copy;
   await expect.element(box).toHaveValue("warm 2");
   // The form's button is secondary: save stays the header's one primary.
   await expect.element(screen.getByRole("button", { name: "save as new", exact: true })).toHaveAttribute("data-variant", "secondary");
-  await screen.getByRole("switch", { name: /^include brightness \d+%$/ }).click();
+  // The form offers no brightness: the look keeps the level that plays, and never the room's brightness.
+  await expect.element(screen.getByRole("switch", { name: /brightness/ })).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "save as new", exact: true }).click();
-  expect(sent).toEqual([{ type: "save", name: "warm 2", fade: null, master: false }]);
+  expect(sent).toEqual([{ type: "save", name: "warm 2", fade: null }]);
   await box.fill("cool");
   await screen.getByRole("button", { name: "overwrite" }).click();
   expect(sent).toHaveLength(1);
   pastDoubleTap();
   await screen.getByRole("button", { name: "again to overwrite" }).click();
-  expect(sent.at(-1)).toEqual({ type: "save", name: "cool", fade: null, master: false });
+  expect(sent.at(-1)).toEqual({ type: "save", name: "cool", fade: null });
+});
+
+test("a look's settings hold its own level as a percent, sent at once and never an edit, with a ? that says what it is", async () => {
+  const { screen, sent, receive } = await renderWired(<Editor />);
+  await screen.getByRole("button", { name: "look settings" }).click();
+  const level = screen.getByRole("combobox", { name: "warm's level" });
+  await expect.element(level).toHaveDisplayValue("level: 100%");
+  await level.selectOptions("level: 60%");
+  expect(sent).toEqual([{ type: "level", name: "warm", level: 0.6 }]);
+  // A level off the 5% grid shows as itself; the look stays unchanged.
+  const items = AURA.looks!.items.map((item) => (item.name === "warm" ? { ...item, level: 0.62 } : item));
+  receive(aura({ looks: { ...AURA.looks!, items } }));
+  await expect.element(level).toHaveDisplayValue("level: 62%");
+  expect(document.querySelector(".look-head .changed")).toBeNull();
+  await screen.getByRole("button", { name: "about warm's level" }).click();
+  await expect.element(screen.getByText(/brightness dims every look alike/)).toBeVisible();
 });
 
 test("a look's settings hold its own fade, its place in shuffle and delete, each acting on it at once", async () => {
@@ -379,7 +396,7 @@ test("a save and a delete are announced once the engine has made them, not when 
   const said = () => document.querySelector(".sr-only[role=status]:not(.variety *)")?.textContent;
   await screen.getByRole("button", { name: "save as new", exact: true }).click();
   expect(said()).toBe("");
-  const items = [...AURA.looks!.items, { name: "warm 2", cycle: true, fade: 2, drift: false }];
+  const items = [...AURA.looks!.items, { name: "warm 2", cycle: true, fade: 2, level: 1, drift: false }];
   receive(aura({ looks: { ...AURA.looks!, items, current: "warm 2", changed: false } }));
   await expect.poll(said).toBe("warm 2 saved");
   await screen.getByRole("button", { name: "look settings" }).click();
@@ -409,9 +426,9 @@ test("save as new… closes once the engine has made its save, though the draft'
   await box.fill("first");
   box.element().focus();
   await userEvent.keyboard("{Enter}");
-  expect(sent.at(-1)).toEqual({ type: "save", name: "first", fade: null, master: true });
+  expect(sent.at(-1)).toEqual({ type: "save", name: "first", fade: null });
   await expect.element(box).toBeVisible(); // until the engine has made it
-  const items = [...AURA.looks!.items, { name: "first", cycle: true, fade: 2, drift: false }];
+  const items = [...AURA.looks!.items, { name: "first", cycle: true, fade: 2, level: 1, drift: false }];
   receive(aura({ looks: { ...AURA.looks!, items, current: "first", changed: false, made: null, offered: "first 2" } }));
   await expect.element(caret).not.toBeInTheDocument();
   await expect.element(box).not.toBeInTheDocument(); // hidden
@@ -653,14 +670,13 @@ test("revert, in the look's settings while it is changed, recalls it with no fad
   expect(sent.at(-1)).toEqual({ type: "recall", name: "warm", fade: 0 });
 });
 
-test("a typed look name and the brightness switch outlive an engine restart; the box still follows a new current look", async () => {
+test("a typed look name outlives an engine restart; the box still follows a new current look", async () => {
   const { screen, receive } = await saving();
   const box = screen.getByRole("textbox", { name: "look name" });
   await box.fill("draftname");
-  await screen.getByRole("switch", { name: /^include brightness \d+%$/ }).click();
+  box.element().blur();
   for (const msg of greeting()) receive(msg);
   await expect.element(box).toHaveValue("draftname");
-  await expect.element(screen.getByRole("switch", { name: /^include brightness \d+%$/ })).not.toBeChecked();
   receive(hello());
   receive(aura({ looks: { ...AURA.looks!, current: "cool" } }));
   await expect.element(box).toHaveValue("cool 2");
@@ -928,7 +944,7 @@ test("an armed button is red whatever its own style, and arming one moves nothin
 });
 
 /** Twelve looks, in file order. */
-const twelve = Array.from({ length: 12 }, (_, i) => ({ name: `look ${i + 1}`, cycle: true, fade: 2, drift: false }));
+const twelve = Array.from({ length: 12 }, (_, i) => ({ name: `look ${i + 1}`, cycle: true, fade: 2, level: 1, drift: false }));
 
 test("the looks are tiles under a quiet caption, the first nine; the make actions are a row of their own, outside the tiles", async () => {
   await page.viewport(1280, 800);
@@ -993,7 +1009,7 @@ test("past nine looks, all N › lists every look in the slot, the first nine wi
 
 /** The deck's looks with `names` as saved looks and `favorites` the favorites. */
 const withLooks = (names: readonly string[], favorites: readonly string[], current: string | null = null) =>
-  aura({ looks: { ...AURA.looks!, items: names.map((name) => ({ name, cycle: true, fade: 2, drift: false })), favorites, current } });
+  aura({ looks: { ...AURA.looks!, items: names.map((name) => ({ name, cycle: true, fade: 2, level: 1, drift: false })), favorites, current } });
 
 const NAMES = ["surprise 10", "Tide", "surprise 2", "amber", "Zinc", "surprise 1"];
 

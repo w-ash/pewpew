@@ -189,11 +189,11 @@ test("save, in the look's header while a made look plays, keeps it in one press 
   await expect.element(box).toHaveFocus(); // so a name typed at once goes in, never to the shortcuts
   document.querySelector<HTMLElement>(".look-title")!.focus();
   await userEvent.keyboard("k"); // k presses save
-  expect(sent).toEqual([{ type: "save", name: null, fade: null, master: null }]); // the engine names it as it offers
+  expect(sent).toEqual([{ type: "save", name: null, fade: null }]); // the engine names it as it offers
   await expect.element(save).toHaveAttribute("data-busy");
   await userEvent.keyboard("k");
   expect(sent).toHaveLength(1); // busy: no second save
-  receive(looks({ items: [...AURA.looks!.items, { name: "surprise 7", cycle: false, fade: 2, drift: false }], favorites: ["warm", "cool", "surprise 7"], current: "surprise 7", made: null, offered: "surprise 8" }));
+  receive(looks({ items: [...AURA.looks!.items, { name: "surprise 7", cycle: false, fade: 2, level: 1, drift: false }], favorites: ["warm", "cool", "surprise 7"], current: "surprise 7", made: null, offered: "surprise 8" }));
   await answer();
   await expect.element(screen.getByRole("button", { name: "surprise 7" })).toHaveAttribute("aria-pressed", "true");
   await expect.element(save).not.toBeInTheDocument(); // saved: nothing to save
@@ -204,13 +204,12 @@ test("save, in the look's header while a made look plays, keeps it in one press 
   await expect.element(screen.getByRole("textbox", { name: "look name" })).toHaveValue("surprise 8"); // a copy's, now that it is saved
 });
 
-test("a save as new of a draft with no name typed keeps it under its offered name, with the brightness switch's choice", async () => {
+test("a save as new of a draft with no name typed keeps it under its offered name", async () => {
   const { screen, sent, receive } = await renderWired(<Played />);
   receive(looks({ current: null, made: "surprise 7", offered: "surprise 7" }));
   await screen.getByRole("button", { name: "save as new…" }).click();
-  await screen.getByRole("switch", { name: /^include brightness/ }).click();
   await screen.getByRole("button", { name: "save as new", exact: true }).click();
-  expect(sent).toEqual([{ type: "save", name: null, fade: null, master: false }]);
+  expect(sent).toEqual([{ type: "save", name: null, fade: null }]);
 });
 
 test("k with nothing to save says why under the header, and a cue's hold takes save away", async () => {
@@ -242,7 +241,7 @@ test("a refused save of the header shows its reason under the header", async () 
 
 test("with 64 looks saved, a draft's save is off, in text-disabled, and a press or k says why, sending nothing", async () => {
   const { screen, sent, receive } = await renderWired(<Played />);
-  const items = Array.from({ length: MAX_LOOKS }, (_, i) => ({ name: `look ${i + 1}`, cycle: true, fade: 2, drift: false }));
+  const items = Array.from({ length: MAX_LOOKS }, (_, i) => ({ name: `look ${i + 1}`, cycle: true, fade: 2, level: 1, drift: false }));
   receive(looks({ items, current: null, made: "surprise 7", offered: "surprise 7" }));
   const save = screen.getByRole("button", { name: "save", exact: true });
   await expect.element(save).toHaveAttribute(...OFF);

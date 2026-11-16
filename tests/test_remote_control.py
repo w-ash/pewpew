@@ -122,12 +122,14 @@ def test_a_set_by_layered_path_follows_the_look_and_is_acked():
 
 
 def test_a_look_the_engine_refuses_comes_back_with_its_path_and_id_and_ends_the_write():
-    # The check here allows any master; the engine holds it to its cap.
-    with engine(accept_looks=True, cap=0.5) as (rig, url):
-        pushed = push(url, {**SPARKS, "master": 0.8}, sets={SPEED: 0.7})
+    # Messages made by hand, past push's own check of the look; the engine checks it again.
+    messages = [{"type": "look", "look": {**SPARKS, "master": 1.2}, "fade": 0},
+                {"type": "set", "name": SPEED, "value": 0.7}]
+    with engine(accept_looks=True) as (rig, url):
+        pushed = remote_control._write(url, messages, dry_run=False, allow_hosts=(), argv=(), timeout=5.0)
         assert starts(rig)
     assert not pushed.ok
-    assert pushed.answers == (Answer("1", "look", False, "master must be within 0.0..0.5, got 0.8", "master"),)
+    assert pushed.answers == (Answer("1", "look", False, "master must be within 0.0..1.0, got 1.2", "master"),)
 
 
 def test_an_engine_that_takes_no_looks_is_written_to_by_neither_push_nor_set():
@@ -452,10 +454,10 @@ def test_push_prints_its_result_and_exits_by_outcome(tmp_path, monkeypatch, caps
         assert main(["push", url, str(file), "--fade", "0.5", "--dry-run"]) == 0
         out = capsys.readouterr().out
         assert out.startswith(f"dry run, nothing sent to {url} (127.0.0.1):") and "look of 1 layer, fading 0.5 s" in out
-    with engine(accept_looks=True, cap=0.5) as (_, url):
-        file.write_text(filed({**SPARKS, "master": 0.8}))
+    with engine(accept_looks=True) as (_, url):
+        file.write_text(filed({"fade": 0, "layers": TIDE["layers"][:1]}))  # a fold, which the strip cannot run
         assert main(["push", url, str(file)]) == 4
-        assert "look of 1 layer, fading 0 s: refused at master: master must be within" in capsys.readouterr().out
+        assert "look of 1 layer, fading 0 s: refused: cannot start the look" in capsys.readouterr().out
     file.write_text(filed(layered("particlez", node="x")))
     assert main(["push", "ws://127.0.0.1:9/", str(file)]) == 1
     assert "unknown op 'particlez'" in capsys.readouterr().err

@@ -106,7 +106,7 @@ def build_aura_pipeline(
     submit: Submit = in_background,
 ) -> AuraPipeline:
     """Build the aura that starts in `look` on `mapping`, at the look's
-    master when it has one.
+    own level, with the room's master at `master_cap`.
 
     `seed` seeds the made looks, and the default features (the seeded
     fake). `bypass` and `now` are as for `Compositor`. `book`, with
@@ -131,7 +131,7 @@ def build_aura_pipeline(
     deck = Deck(fader)
     master = Master(master_cap)
     if look.master is not None:
-        master.set(look.master)
+        master.set_look(look.master)
     variety = make_variety(deck) if make_variety is not None else Variety(deck, seed=seed)
     looks = None
     if book is not None:

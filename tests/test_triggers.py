@@ -278,6 +278,23 @@ def test_a_held_look_returns_to_the_live_state_after_its_hold(tmp_path):
     assert r.looks.held is None and r.looks.state()["changed"] is True
 
 
+def test_a_hold_leaves_the_master_and_the_level_and_the_return_gives_the_look_its_own(tmp_path):
+    """The held look plays at the room's master times the level of the
+    look it interrupts, as a hold left the master before; the return
+    plays the operator's look at its own level."""
+    looks = {"blue": solid(*BLUE, fade=0.0, master=0.5), "red": solid(*RED, fade=0.0)}
+    r = make(tmp_path, HOLD_RED, looks=looks)
+    assert r.step() == BLUE
+    r.master.set(0.4)
+    assert r.master.look == 0.5
+    r.trig.submit("page", "cue")
+    assert r.step() == RED and r.looks.held is not None
+    assert (r.master.level, r.master.look) == (0.4, 0.5)  # red's own level 1 is not taken
+    assert r.step(28) == RED and r.master.look == 0.5
+    assert r.step(2) == BLUE and r.looks.held is None
+    assert (r.master.level, r.master.look) == (0.4, 0.5)
+
+
 def test_a_hold_says_whether_the_state_it_returns_to_holds_edits(tmp_path):
     r = make(tmp_path, HOLD_RED)
     r.step()

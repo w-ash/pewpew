@@ -29,7 +29,8 @@ Every key of a layer but `id` and `nodes` has a default: the mix's
 (`LayerControls`), `out` the last node, `alpha` none. A node's `in` lists
 the nodes it reads, in its op's port order, and `args` its args by name;
 a node may come before a node it reads, and is put after it. A
-look's `master` left out leaves the master alone; `fade` defaults to 2 s,
+look's `master` is its own level, 0 to 1, which the room's master dims
+(pewpew.aura.master), and left out is 1; `fade` defaults to 2 s,
 `cycle` to false and `seed` to 0. Its `signals` are signal nodes by id, in
 a layer's node form, each put after the signals it reads and the signals
 whose routes drive it; each of its `routes` moves the knob at `path` by
@@ -143,10 +144,9 @@ def encode_node(node: Node) -> dict[str, Any]:
 # ---- decoding --------------------------------------------------------------------
 
 
-def decode_look(raw: Any, *, where: str = "look", cap: float = 1.0) -> tuple[Look | None, Problems]:
+def decode_look(raw: Any, *, where: str = "look") -> tuple[Look | None, Problems]:
     """The look `raw` holds, or None, and every problem, each prefixed by
-    `where`. `cap` is the launch's master cap: a master above it is
-    refused. Never raises."""
+    `where`. Never raises."""
     problems: Problems = []
     if not isinstance(raw, dict):
         return None, [f"{where} is an object with 'layers'"]
@@ -156,9 +156,9 @@ def decode_look(raw: Any, *, where: str = "look", cap: float = 1.0) -> tuple[Loo
         problems.append(f"{where}: 'seed' is a whole number of at least 0, got {seed!r}")
     master = raw.get("master")
     if master is not None:
-        master, reason = parse_master(master, cap)
+        master, reason = parse_master(master)
         if reason is not None:
-            problems.append(f"{where}: {reason} (the cap set at launch)")
+            problems.append(f"{where}: {reason}")
     fade, reason = parse_fade(raw.get("fade", DEFAULT_FADE))
     if reason is not None:
         problems.append(f"{where}: {reason}")

@@ -235,7 +235,7 @@ export type ClientMessage =
   /** Set every knob of the running look's colorway `name` at once, in one frame: an edit, as a `set` is, while
    * the room glides there over the look's fade. One value refused refuses them all. */
   | { readonly type: "colorway"; readonly name: string }
-  /** At most the cap. */
+  /** The room's dim, at most the cap: never an edit to the look, and shuffle runs on. */
   | { readonly type: "master"; readonly value: number }
   | { readonly type: "blackout"; readonly on: boolean }
   /** Crossfade over `fade` seconds, or the look's own fade when null. A recall during a fade waits for it to end. */
@@ -255,9 +255,9 @@ export type ClientMessage =
   /** Save the live state as look `name`, replacing one of that name. Null saves it under the name it offers
    * (the looks' `offered`: a surprise's or a vary's, "surprise 7", else "kept", with a number past the first
    * one taken) and with a made look's fade; it becomes the current look, and a save under another name and a
-   * delete change it. `fade` is stored when given, else the replaced look's is kept; `master` false leaves the
-   * master out, and null keeps the replaced look's choice. Needs a looks file. */
-  | { readonly type: "save"; readonly name: string | null; readonly fade: number | null; readonly master: boolean | null }
+   * delete change it. `fade` is stored when given, else the replaced look's is kept. The look keeps the level
+   * that plays; the master (the room's dim) is never stored. Needs a looks file. */
+  | { readonly type: "save"; readonly name: string | null; readonly fade: number | null }
   | { readonly type: "delete"; readonly name: string }
   /** Rename saved look `name` to `to` (trimmed), keeping its place in the file and its settings; the
    * answer is the next `aura` state. Refused for a name another look has, a bad name, or a look a trigger
@@ -272,6 +272,8 @@ export type ClientMessage =
   | { readonly type: "favorite"; readonly name: string; readonly on: boolean }
   /** The look's own fade, stored alone: unsaved edits stay unsaved. This and the six above need a looks file. */
   | { readonly type: "fade"; readonly name: string; readonly fade: number }
+  /** The look's own level, 0..1, stored alone as its fade is; the current look plays at it at once. */
+  | { readonly type: "level"; readonly name: string; readonly level: number }
   /** The idle cycle's times (the page's shuffle), stored in the looks file at once: `idle`, the seconds without
    * input before it starts, from 1 to 86400, or null for off (the lights stay on the look); `each`, the seconds
    * each look plays, from 1 to 86400. A field left out keeps the file's. An `idle` no longer than `each` keeps it
